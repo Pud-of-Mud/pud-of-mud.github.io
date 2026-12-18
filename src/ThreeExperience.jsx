@@ -16,9 +16,9 @@ const modelAssets = {
 };
 
 const textureAssets = {
-  desk: new URL('./assets/models/desk/textures/desk_diff.jpg', import.meta.url).href,
-  deskNormal: new URL('./assets/models/desk/textures/desk_normal.jpg', import.meta.url).href,
-  laptop: new URL('./assets/models/laptop/textures/laptop_texture_diff.jpg', import.meta.url).href,
+  desk: new URL('./assets/models/desk/textures/metal_office_desk_diff_2k.jpg', import.meta.url).href,
+  deskNormal: new URL('./assets/models/desk/textures/metal_office_desk_normal_2k.jpg', import.meta.url).href,
+  laptop: new URL('./assets/models/laptop/textures/classic_laptop_diff_2k.jpg', import.meta.url).href,
   laptopNormal: new URL('./assets/models/laptop/textures/laptop_normal.jpg', import.meta.url).href,
 };
 
@@ -139,7 +139,7 @@ function prepareModel(model, maxAnisotropy, { castShadow = false, receiveShadow 
   });
 }
 
-function applyNormalMap(model, normalMap, maxAnisotropy) {
+function applyNormalMap(model, normalMap, maxAnisotropy, normalScale = 1) {
   normalMap.colorSpace = THREE.NoColorSpace;
   normalMap.anisotropy = maxAnisotropy;
   model.traverse((object) => {
@@ -147,6 +147,7 @@ function applyNormalMap(model, normalMap, maxAnisotropy) {
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     materials.forEach((material) => {
       material.normalMap = normalMap;
+      material.normalScale.setScalar(normalScale);
       material.needsUpdate = true;
     });
   });
@@ -452,7 +453,10 @@ export default function ThreeExperience({ children }) {
     const availableTextures = new Map([
       ['desk_diff.jpg', textureAssets.desk],
       ['metal_office_desk_diff_1k.jpg', textureAssets.desk],
+      ['metal_office_desk_diff_2k.jpg', textureAssets.desk],
+      ['classic_laptop_diff.png', textureAssets.laptop],
       ['classic_laptop_diff_1k.jpg', textureAssets.laptop],
+      ['classic_laptop_diff_2k.jpg', textureAssets.laptop],
       ['laptop_texture_diff.jpg', textureAssets.laptop],
     ]);
     loadingManager.setURLModifier((url) => {
@@ -481,7 +485,7 @@ export default function ThreeExperience({ children }) {
       const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
       prepareModel(desk, maxAnisotropy, { receiveShadow: true });
       prepareModel(laptop, maxAnisotropy, { castShadow: true, receiveShadow: true });
-      applyNormalMap(desk, deskNormalMap, maxAnisotropy);
+      applyNormalMap(desk, deskNormalMap, maxAnisotropy, 0.5);
       applyNormalMap(laptop, laptopNormalMap, maxAnisotropy);
 
       const deskBounds = centerOnGround(desk, 7.5);
@@ -494,7 +498,7 @@ export default function ThreeExperience({ children }) {
       scene.add(deskSpotlight, deskSpotlight.target);
 
       centerOnGround(laptop, 2.8);
-      laptop.position.y += deskTop;
+      laptop.position.y += deskTop - 0.025;
       laptop.updateMatrixWorld(true);
       scene.add(laptop);
       const worldLaptopBounds = new THREE.Box3().setFromObject(laptop);
