@@ -528,7 +528,7 @@ export default function ThreeExperience({ children }) {
         new THREE.MeshBasicMaterial({
           color: 0x050805,
           side: THREE.DoubleSide,
-        }),
+        }), 
       );
       screenSurface.position.copy(screenCenter).addScaledVector(screenNormal, 0.001);
       screenSurface.quaternion.copy(screenPlaneQuaternion);
