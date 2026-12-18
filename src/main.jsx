@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 
+const ThreeExperience = React.lazy(() => import('./ThreeExperience.jsx'));
+
 const projectImages = import.meta.glob('/src/assets/images/portfolio/**/*', {
   eager: true,
   query: '?url',
@@ -11,8 +13,13 @@ const projectImages = import.meta.glob('/src/assets/images/portfolio/**/*', {
 function getProjectImage(imagePath) {
   const assetPath = `/src/assets/images/${imagePath.replace(/^main\/images\//, '')}`;
   const resolvedPath = projectImages[assetPath];
-  if (!resolvedPath) throw new Error(`Missing project image: ${imagePath}`);
-  return resolvedPath;
+  if (resolvedPath) return resolvedPath;
+
+  return projectImages['/src/assets/images/portfolio/Placeholder/img1.jpg'];
+}
+
+function getProjectImages(project) {
+  return (project.images ?? [project.image]).map(getProjectImage);
 }
 
 const pages = [
@@ -71,6 +78,10 @@ const projects = [
     description: 'Regional high-school computing challenge entry: a decision tree model predicting voter outcomes from large datasets.',
     tags: ['DECISION TREE', 'AI'],
     image: 'main/images/portfolio/CodeForAWhile2025/Decision Tree.png',
+    images: [
+      'main/images/portfolio/CodeForAWhile2025/Decision Tree.png',
+      'main/images/portfolio/CodeForAWhile2025/UNF-CodeForAWhile-inperson-cropped.jpg.png',
+    ],
   },
   {
     number: '03',
@@ -110,7 +121,13 @@ const projects = [
     types: ['GAME DEV / DESIGN'],
     description: 'A 72-hour Team Fortress 2 game design challenge using Hammer World Editor; featured on the Steam Community Workshop.',
     tags: ['HAMMER EDITOR', 'TF2'],
-    image: 'main/images/portfolio/TF2/TF2-workshop-page.png',
+    image: 'main/images/portfolio/TF2/brickyard-store-page.png',
+    images: [
+      'main/images/portfolio/TF2/brickyard-store-page.png',
+      'main/images/portfolio/TF2/Brickyard.png',
+      'main/images/portfolio/TF2/brickyard-in-game.png',
+      'main/images/portfolio/TF2/desert_hole.png',
+    ],
   },
   {
     number: '08',
@@ -151,6 +168,10 @@ const projects = [
     description: 'Planned, 3D-modeled, and developed multiple trackers for full-body VR tracking through SteamVR integration.',
     tags: ['3D MODELING', 'STEAMVR'],
     image: 'main/images/portfolio/SlimeVR/finished.JPG',
+    images: [
+      'main/images/portfolio/SlimeVR/finished.JPG',
+      'main/images/portfolio/SlimeVR/before.JPG',
+    ],
   },
   {
     number: '13',
@@ -175,6 +196,10 @@ const projects = [
     description: 'Modeled, programmed, and designed as part of VRChat worlds with over 30K visits and official VRChat publication.',
     tags: ['UNITY', 'VRCHAT'],
     image: 'main/images/portfolio/VRChatWorlds/World-Modern-Apartment.png',
+    images: [
+      'main/images/portfolio/VRChatWorlds/World-Modern-Apartment.png',
+      'main/images/portfolio/VRChatWorlds/World-Modern-Apartment-unity.png',
+    ],
   },
   {
     number: '16',
@@ -190,20 +215,72 @@ const projects = [
     types: ['CARS'],
     description: 'A fully restored 1974 Kawasaki G5 100 motorcycle.',
     tags: ['MOTORCYCLE', 'RESTORATION'],
-    image: 'main/images/portfolio/Motorcycle/motorcycle.jpg',
+    image: 'main/images/portfolio/Cars/motorcycle-finished.jpg',
+    images: [
+      'main/images/portfolio/Cars/motorcycle-finished.jpg',
+      'main/images/portfolio/Cars/motorcycle.jpg',
+    ],
+  },
+  {
+    number: '18',
+    name: 'S197 Ford Mustang Mods',
+    types: ['CARS'],
+    description: 'Added a BBK cold-air intake and an axle-back exhaust with a retune to my car!',
+    tags: ['CAR', 'RESTORATION'],
+    image: 'main/images/portfolio/Cars/mustang-CAI.jpg',
+  },
+  {
+    number: '19',
+    name: 'Time Wasted Tracker',
+    types: ['SOFTWARE'],
+    description: 'Programmed a Windows app in C++ that tracks how much time you spend focused on specific windows.',
+    tags: ['WINDOWS', 'SOFTWARE'],
+    image: 'main/images/portfolio/TimeWastedTracker/TimeWastedTracker.png',
+  },
+  {
+    number: '20',
+    name: 'Minneapolis Skyline Render',
+    types: ['3D WORK'],
+    description: 'Based on the Minneapolis Skyline, I modeled and rendered out a 3D scene of the city.',
+    tags: ['BLENDER', '3D'],
+    image: 'main/images/portfolio/3DRenders/city-render.png',
+    images: [
+      'main/images/portfolio/3DRenders/city-render.png',
+      'main/images/portfolio/3DRenders/city-render-bts.png',
+    ],
   },
 ];
 
-const projectsPerPage = 3;
+const projectsPerPage = 4;
 const aboutPageCount = 2;
 const projectTypes = [...new Set(projects.flatMap((project) => project.types))]
   .sort((first, second) => first.localeCompare(second));
 
+function canScrollNestedContent(target, direction, boundary) {
+  let element = target instanceof Element ? target : target?.parentElement;
+  while (element && element !== boundary) {
+    const overflowY = window.getComputedStyle(element).overflowY;
+    if ((overflowY === 'auto' || overflowY === 'scroll')
+      && element.scrollHeight > element.clientHeight + 1) {
+      if (direction > 0
+        && element.scrollTop + element.clientHeight < element.scrollHeight - 1) return true;
+      if (direction < 0 && element.scrollTop > 1) return true;
+    }
+    element = element.parentElement;
+  }
+  return false;
+}
+
 function WorkPage({ pageIndex, pageSize, pageCount, selectedType, onSelectType, onBack, onOpenImage }) {
+  const projectListRef = useRef(null);
   const typeProjects = selectedType
     ? projects.filter((project) => project.types.includes(selectedType))
     : [];
   const pageProjects = typeProjects.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
+  useLayoutEffect(() => {
+    if (projectListRef.current) projectListRef.current.scrollTop = 0;
+  }, [pageIndex, selectedType]);
+
   return (
     <section className="terminal-page work-page" id="portfolio" aria-labelledby="work-title">
       {selectedType ? (
@@ -212,7 +289,8 @@ function WorkPage({ pageIndex, pageSize, pageCount, selectedType, onSelectType, 
             <button type="button" className="directory-back" onClick={onBack}>‹ ALL TYPES</button>
             <h2 id="work-title" className="section-title">{selectedType} <span className="project-count">({typeProjects.length})</span></h2>
           </div>
-          <div className="project-list">
+          <p className="work-gallery-hint">Select an image to enlarge it, then scroll, swipe, or use the arrows to browse more images.</p>
+          <div className="project-list" ref={projectListRef}>
             {pageProjects.map((project) => (
               <article className="project-card" key={project.number}>
                 <div className="project-topline"><span>{project.number} — {project.types.join(' / ')}</span></div>
@@ -239,6 +317,7 @@ function WorkPage({ pageIndex, pageSize, pageCount, selectedType, onSelectType, 
       ) : (
         <>
           <h2 id="work-title" className="section-title">Projects <span className="project-count">({projects.length})</span></h2>
+          <p className="work-gallery-hint">Choose a category to see projects. Select an image to enlarge it and scroll through that project’s gallery.</p>
           <div className="project-directory" aria-label="Project types">
             {projectTypes.map((type) => {
               const count = projects.filter((project) => project.types.includes(type)).length;
@@ -341,8 +420,22 @@ function ContactPage({ onHome }) {
     </section>
   );
 }
+
+function DigitalClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const intervalId = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join(':');
+
+  return <time className="digital-clock" dateTime={now.toISOString()}>{time}</time>;
+}
  
-function App() {
+function App({ onBoot, onUiSound }) {
   const [isStarted, setIsStarted] = useState(false);
   const [activePage, setActivePage] = useState(0);
   const [workPage, setWorkPage] = useState(0);
@@ -350,6 +443,7 @@ function App() {
   const [aboutPage, setAboutPage] = useState(0);
   const [selectedProjectType, setSelectedProjectType] = useState(null);
   const [selectedImage, setSelectedImage] = useState(null);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [flickerKey, setFlickerKey] = useState(0);
   const [flickerLines, setFlickerLines] = useState([]);
   const stageRef = useRef(null);
@@ -357,8 +451,11 @@ function App() {
   const scrollLock = useRef(false);
   const transitionTimeout = useRef(null);
   const touchStartY = useRef(null);
+  const touchStartTarget = useRef(null);
+  const imageTouchStartX = useRef(null);
   const imageViewerCloseRef = useRef(null);
   const imageTriggerRef = useRef(null);
+  const selectedProjectImages = selectedImage ? getProjectImages(selectedImage) : [];
   const visibleProjectCount = selectedProjectType
     ? projects.filter((project) => project.types.includes(selectedProjectType)).length
     : 0;
@@ -426,62 +523,116 @@ function App() {
 
   const openImage = (project, trigger) => {
     imageTriggerRef.current = trigger;
+    setSelectedImageIndex(0);
     setSelectedImage(project);
   };
 
-  const closeImage = () => setSelectedImage(null);
+  const closeImage = () => {
+    setSelectedImage(null);
+    setSelectedImageIndex(0);
+  };
+
+  const moveImage = useCallback((direction) => {
+    if (!selectedImage) return;
+    const imageCount = getProjectImages(selectedImage).length;
+    if (imageCount < 2) return;
+    setSelectedImageIndex((current) => (current + direction + imageCount) % imageCount);
+  }, [selectedImage]);
+
+  const handleImageWheel = (event) => {
+    if (!selectedImage || getProjectImages(selectedImage).length < 2) return;
+    if (Math.max(Math.abs(event.deltaX), Math.abs(event.deltaY)) < 15) return;
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    moveImage(delta > 0 ? 1 : -1);
+    onUiSound?.('scroll');
+  };
+
+  const handleImageTouchStart = (event) => {
+    imageTouchStartX.current = event.touches[0]?.clientX ?? null;
+  };
+
+  const handleImageTouchEnd = (event) => {
+    const startX = imageTouchStartX.current;
+    imageTouchStartX.current = null;
+    const endX = event.changedTouches[0]?.clientX;
+    if (startX === null || endX === undefined || Math.abs(startX - endX) < 40) return;
+    moveImage(startX > endX ? 1 : -1);
+    onUiSound?.('scroll');
+  };
 
   const handleWheel = useCallback((event) => {
     if (Math.abs(event.deltaY) < 15) return;
+    if (canScrollNestedContent(event.target, Math.sign(event.deltaY), stageRef.current)) {
+      if (!scrollLock.current) {
+        scrollLock.current = true;
+        onUiSound?.('scroll');
+        window.setTimeout(() => { scrollLock.current = false; }, 350);
+      }
+      return;
+    }
     triggerFlicker();
     if (scrollLock.current) return;
     event.preventDefault();
     scrollLock.current = true;
+    onUiSound?.('scroll');
     movePage(event.deltaY > 0 ? 1 : -1);
     window.setTimeout(() => { scrollLock.current = false; }, 350);
-  }, [movePage, triggerFlicker]);
+  }, [movePage, onUiSound, triggerFlicker]);
 
   const handleTouchStart = (event) => {
     touchStartY.current = event.touches[0]?.clientY ?? null;
+    touchStartTarget.current = event.target;
   };
 
   const handleTouchEnd = (event) => {
     const startY = touchStartY.current;
+    const target = touchStartTarget.current;
     touchStartY.current = null;
+    touchStartTarget.current = null;
     const endY = event.changedTouches[0]?.clientY;
     if (startY === null || endY === undefined || Math.abs(startY - endY) < 40) return;
+    const direction = startY > endY ? 1 : -1;
+    if (canScrollNestedContent(target, direction, stageRef.current)) {
+      onUiSound?.('scroll');
+      return;
+    }
     if (scrollLock.current) return;
     triggerFlicker();
     scrollLock.current = true;
-    movePage(startY > endY ? 1 : -1);
+    onUiSound?.('scroll');
+    movePage(direction);
     window.setTimeout(() => { scrollLock.current = false; }, 350);
   };
 
   useEffect(() => {
     if (!isStarted) return undefined;
     const updateWorkPageSize = () => {
-      const isMobile = window.matchMedia('(max-width: 700px)').matches;
-      const compact = window.innerHeight <= 650;
-      const availableHeight = window.innerHeight - (
+      const isMobile = window.matchMedia('(max-width: 700px), (pointer: coarse)').matches;
+      const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      const compact = viewportHeight <= 650;
+      const availableHeight = viewportHeight - (
         isMobile ? (compact ? 143 : 214) : (compact ? 236 : 214)
       );
       const estimatedProjectHeight = !isMobile && compact
         ? 78
-        : window.innerWidth <= 360
+        : viewportWidth <= 360
         ? (compact ? 112 : 150)
         : (compact ? 112 : 126);
       const fittingPageSize = Math.floor(availableHeight / estimatedProjectHeight);
-      const nextSize = isMobile
-        ? Math.max(1, fittingPageSize)
-        : compact
-          ? Math.max(1, Math.min(projectsPerPage, fittingPageSize))
-          : projectsPerPage;
+      const nextSize = isMobile || compact
+        ? Math.max(1, Math.min(projectsPerPage, fittingPageSize))
+        : projectsPerPage;
       setWorkPageSize(nextSize);
       setWorkPage((current) => Math.min(current, Math.ceil(projects.length / nextSize) - 1));
     };
     updateWorkPageSize();
     window.addEventListener('resize', updateWorkPageSize);
-    return () => window.removeEventListener('resize', updateWorkPageSize);
+    window.visualViewport?.addEventListener('resize', updateWorkPageSize);
+    return () => {
+      window.removeEventListener('resize', updateWorkPageSize);
+      window.visualViewport?.removeEventListener('resize', updateWorkPageSize);
+    };
   }, [isStarted]);
 
   useLayoutEffect(() => {
@@ -522,9 +673,15 @@ function App() {
         return;
       }
       if (selectedImage) {
-        if (event.key === 'Escape' || event.key.startsWith('Arrow')) {
+        if (event.key === 'Escape') {
           event.preventDefault();
           closeImage();
+        } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          moveImage(1);
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          moveImage(-1);
         }
         return;
       }
@@ -635,7 +792,7 @@ function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activePage, goToPage, isStarted, movePage, projectPageCount, selectedImage, selectedProjectType, triggerFlicker, workPage]);
+  }, [activePage, goToPage, isStarted, moveImage, movePage, projectPageCount, selectedImage, selectedProjectType, triggerFlicker, workPage]);
 
   useLayoutEffect(() => {
     if (!isStarted) return undefined;
@@ -741,7 +898,7 @@ function App() {
               ))}
             </div>
             {!isStarted ? (
-              <button className="startup-screen" onClick={() => setIsStarted(true)} aria-label="Start terminal portfolio">
+              <button className="startup-screen" onClick={() => { setIsStarted(true); onBoot?.(); }} aria-label="Start terminal portfolio">
                 <span className="startup-status">MATTHEW MENNE / PORTFOLIO SYSTEM</span>
                 <span className="startup-message">DISPLAY OFFLINE</span>
                 <span className="startup-instruction">PRESS <kbd>ENTER</kbd> TO START</span>
@@ -758,7 +915,7 @@ function App() {
             <nav className="terminal-nav" aria-label="Portfolio sections">
               <span className="nav-label">NAVIGATE</span>
               {pages.map((page, index) => (
-                <button className={`nav-item ${activePage === index ? 'active' : ''}`} key={page.id} onClick={() => goToPage(index)} aria-current={activePage === index ? 'page' : undefined}>
+                <button className={`nav-item ${activePage === index ? 'active' : ''}`} key={page.id} onClick={() => { onUiSound?.('tab'); goToPage(index); }} aria-current={activePage === index ? 'page' : undefined}>
                   <span className="nav-caret">{activePage === index ? '›' : ' '}</span>{page.label}<span className="nav-shortcut">0{index + 1}</span>
                 </button>
               ))}
@@ -797,14 +954,18 @@ function App() {
             </div>
               </>
             )}
+            {isStarted && <DigitalClock />}
           </div>
           {selectedImage && (
             <div
               className="image-viewer"
               role="dialog"
               aria-modal="true"
-              aria-label={`${selectedImage.name} image`}
+              aria-label={`${selectedImage.name} image ${selectedImageIndex + 1} of ${selectedProjectImages.length}`}
               onClick={closeImage}
+              onWheel={handleImageWheel}
+              onTouchStart={handleImageTouchStart}
+              onTouchEnd={handleImageTouchEnd}
             >
               <button
                 type="button"
@@ -818,13 +979,22 @@ function App() {
               </button>
               <img
                 className="image-viewer-image"
-                src={getProjectImage(selectedImage.image)}
-                alt={`${selectedImage.name} full-size preview`}
+                src={selectedProjectImages[selectedImageIndex]}
+                alt={`${selectedImage.name} image ${selectedImageIndex + 1}`}
                 onClick={(event) => event.stopPropagation()}
               />
               <p className="image-viewer-description" onClick={(event) => event.stopPropagation()}>
                 <strong>{selectedImage.name}</strong> — {selectedImage.description}
               </p>
+              {selectedProjectImages.length > 1 && (
+                <div className="image-viewer-controls" onClick={(event) => event.stopPropagation()}>
+                  <button type="button" onClick={() => moveImage(-1)} aria-label="Previous project image">‹</button>
+                  <span className="image-viewer-count" aria-live="polite" aria-atomic="true">
+                    {selectedImageIndex + 1} / {selectedProjectImages.length}
+                  </span>
+                  <button type="button" onClick={() => moveImage(1)} aria-label="Next project image">›</button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -833,4 +1003,10 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+createRoot(document.getElementById('root')).render(
+  <React.Suspense fallback={<div className="three-experience-loading" role="status">Loading the 3D portfolio…</div>}>
+    <ThreeExperience>
+      <App />
+    </ThreeExperience>
+  </React.Suspense>,
+);
